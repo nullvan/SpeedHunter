@@ -29,11 +29,37 @@ jobs:
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
           "$SDKMANAGER" "platforms;android-35" "build-tools;34.0.0"
 
+      - name: Configure Maven Central mirror (avoid CI 429)
+        run: |
+          cat << 'EOF' > /tmp/maven-mirror.gradle
+          import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+          def rewriteRepos = { repos ->
+            repos.all { repo ->
+              if (repo instanceof MavenArtifactRepository) {
+                def url = repo.url.toString()
+                if (url.contains('repo.maven.apache.org/maven2') || url.contains('repo1.maven.org/maven2')) {
+                  repo.setUrl('https://maven-central.storage-download.googleapis.com/maven2/')
+                }
+              }
+            }
+          }
+
+          gradle.settingsEvaluated { settings ->
+            rewriteRepos(settings.pluginManagement.repositories)
+            rewriteRepos(settings.dependencyResolutionManagement.repositories)
+          }
+
+          gradle.beforeProject { proj ->
+            rewriteRepos(proj.buildscript.repositories)
+          }
+          EOF
+
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
       - name: Build Release APK
-        run: ./gradlew assembleRelease --no-daemon
+        run: ./gradlew -I /tmp/maven-mirror.gradle assembleRelease --no-daemon
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
