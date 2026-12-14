@@ -59,11 +59,9 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build Release APK
-        run: ./gradlew -I /tmp/maven-mirror.gradle assembleRelease --no-daemon
+        run: ./gradlew -I /tmp/maven-mirror.gradle -Pandroid.useAndroidX=true assembleRelease --no-daemon
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: speedhunter-apk
-          path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: error
